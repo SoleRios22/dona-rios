@@ -20,6 +20,7 @@ interface CheckoutInput {
   neighborhood?: string;
   pickupPoint?: string;
   forceShippingQuote?: boolean;
+  expectedFreeShipping?: boolean;
   customerName?: string;
   customerPhone?: string;
 }
@@ -35,6 +36,12 @@ interface ShippingQuoteResult {
   order_subtotal: number | string;
   order_discount: number | string;
   order_partial_total: number | string;
+}
+
+async function getStoredShipping(admin: ReturnType<typeof createAdminClient>, orderId: string) {
+  const { data, error } = await admin.from("orders").select("shipping_cost, shipping_pending").eq("id", orderId).single();
+  if (error || !data) throw new Error("No se pudo leer el envío del pedido guardado.");
+  return { cost: Number(data.shipping_cost), pending: data.shipping_pending === true };
 }
 
 async function confirmGuestOrder(input: CheckoutInput) {
@@ -176,13 +183,16 @@ async function confirmGuestOrder(input: CheckoutInput) {
       };
     }
 
-    const shippingResult = input.forceShippingQuote
-      ? null
-      : await calculateShippingForAddress(
+    const shippingResult = await calculateShippingForAddress(
           input.address,
           input.neighborhood ?? "",
-          subtotal
+          subtotal,
+          input.forceShippingQuote === true
         );
+
+    if (input.expectedFreeShipping === true && !shippingResult.freeShipping) {
+      return { error: "shipping_changed" as const, whatsappUrl: null };
+    }
 
     if (
       !shippingResult ||
@@ -224,6 +234,8 @@ async function confirmGuestOrder(input: CheckoutInput) {
 
   if (orderError || !order) {
     const databaseMessage = orderError?.message ?? "";
+
+    if (databaseMessage.includes("shipping_changed")) return { error: "shipping_changed" as const, whatsappUrl: null };
 
     if (databaseMessage.includes("empty_cart")) {
       return {
@@ -271,6 +283,9 @@ async function confirmGuestOrder(input: CheckoutInput) {
   const finalSubtotal = Number(result.order_subtotal);
   const discount = Number(result.order_discount);
   const total = Number(result.order_total);
+  const storedShipping = await getStoredShipping(admin, orderId);
+  shippingCost = storedShipping.cost;
+  shippingPending = storedShipping.pending;
 
   const paymentLabels: Record<OrderPayment, string> = {
     efectivo: "Efectivo",
@@ -294,7 +309,7 @@ async function confirmGuestOrder(input: CheckoutInput) {
       : []),
     shippingPending
       ? "Envío: a confirmar"
-      : `Envío: $${shippingCost.toLocaleString("es-AR")}`,
+      : input.fulfillment === "retiro" ? "Retiro: sin costo" : shippingCost === 0 ? "Envío: gratis" : `Envío: $${shippingCost.toLocaleString("es-AR")}`,
     `${shippingPending ? "Total parcial" : "Total"}: $${total.toLocaleString("es-AR")}`,
     `Entrega: ${
       input.fulfillment === "envio"
@@ -441,16 +456,18 @@ export async function confirmOrder(input: CheckoutInput) {
       };
     }
 
-   const shippingResult = input.forceShippingQuote
-  ? null
-  : await calculateShippingForAddress(
+   const shippingResult = await calculateShippingForAddress(
       input.address,
       input.neighborhood ?? "",
-      subtotal
+      subtotal,
+      input.forceShippingQuote === true
     );
 
+if (input.expectedFreeShipping === true && !shippingResult.freeShipping) {
+  return { error: "shipping_changed" as const, whatsappUrl: null };
+}
+
 if (
-  input.forceShippingQuote ||
   !shippingResult ||
   shippingResult.error ||
   shippingResult.cost == null
@@ -509,9 +526,10 @@ if (
   const partialTotal = Number(
     shippingQuote.order_partial_total
   );
+  const storedQuoteShipping = await getStoredShipping(supabaseAdmin, orderId);
 
   const quoteMessage = [
-    "🥑 Pedido con envío a cotizar — Doña Ríos",
+    storedQuoteShipping.pending ? "🥑 Pedido con envío a cotizar — Doña Ríos" : "🥑 Pedido Doña Ríos",
     ...lines,
     `Subtotal: $${finalSubtotal.toLocaleString("es-AR")}`,
     ...(discount > 0
@@ -521,8 +539,8 @@ if (
           )}`,
         ]
       : []),
-    `Total parcial: $${partialTotal.toLocaleString("es-AR")}`,
-    "Envío: a confirmar",
+    `${storedQuoteShipping.pending ? "Total parcial" : "Total"}: $${partialTotal.toLocaleString("es-AR")}`,
+    storedQuoteShipping.pending ? "Envío: a confirmar" : storedQuoteShipping.cost === 0 ? "Envío: gratis" : `Envío: $${storedQuoteShipping.cost.toLocaleString("es-AR")}`,
     `Dirección: ${input.address.trim()}`,
     ...(input.neighborhood?.trim()
       ? [`Barrio: ${input.neighborhood.trim()}`]
@@ -530,7 +548,7 @@ if (
     `Pago: ${paymentLabels[input.paymentMethod]}`,
     `N° de pedido: ${orderId.slice(0, 8)}`,
     "",
-    "El calculador no encontró mi dirección. ¿Me confirman el costo de envío?",
+    ...(storedQuoteShipping.pending ? ["El calculador no encontró mi dirección. ¿Me confirman el costo de envío?"] : []),
   ].join("\n");
 
   await supabaseAdmin
@@ -547,7 +565,7 @@ if (
   revalidatePath("/pedidos");
 
   return {
-    error: "shipping_quote_created" as const,
+    error: storedQuoteShipping.pending ? "shipping_quote_created" as const : null,
     whatsappUrl,
     orderId,
     message: quoteMessage,
@@ -584,6 +602,8 @@ shippingDistanceKm = shippingResult.distanceKm ?? null;
 
   if (orderError || !order) {
     const databaseMessage = orderError?.message ?? "";
+
+    if (databaseMessage.includes("shipping_changed")) return { error: "shipping_changed" as const, whatsappUrl: null };
 
     if (databaseMessage.includes("empty_cart")) {
       return {
@@ -625,6 +645,7 @@ shippingDistanceKm = shippingResult.distanceKm ?? null;
   const finalSubtotal = Number(atomicOrder.order_subtotal);
   const discount = Number(atomicOrder.order_discount);
   const total = Number(atomicOrder.order_total);
+  shippingCost = (await getStoredShipping(supabaseAdmin, orderId)).cost;
 
   const message = [
     "🥑 Pedido Doña Ríos",
@@ -637,7 +658,7 @@ shippingDistanceKm = shippingResult.distanceKm ?? null;
           )}`,
         ]
       : []),
-    `Envío: $${shippingCost.toLocaleString("es-AR")}`,
+    input.fulfillment === "retiro" ? "Retiro: sin costo" : shippingCost === 0 ? "Envío: gratis" : `Envío: $${shippingCost.toLocaleString("es-AR")}`,
     `Total: $${total.toLocaleString("es-AR")}`,
     `Entrega: ${
       input.fulfillment === "envio"

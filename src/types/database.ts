@@ -29,6 +29,11 @@ export type OrderStatus =
 export interface Database {
   public: {
     Tables: {
+      site_settings: {
+        Row: SiteSettings;
+        Insert: { id?: 1; banner_enabled?: boolean; banner_text?: string; updated_at?: string };
+        Update: Partial<Pick<SiteSettings, "banner_enabled" | "banner_text">>;
+      };
       profiles: {
         Row: {
           id: string;
@@ -215,6 +220,7 @@ export interface ShippingSettings {
   route_factor: number;
   min_shipping_cost: number;
   free_shipping_threshold: number | null;
+  free_shipping_enabled: boolean;
   updated_at: string;
 }
 export interface PickupPoint {
@@ -223,4 +229,11 @@ export interface PickupPoint {
   address: string | null;
   is_active: boolean;
   sort_order: number;
+}
+
+export interface SiteSettings {
+  id: 1;
+  banner_enabled: boolean;
+  banner_text: string;
+  updated_at: string;
 }

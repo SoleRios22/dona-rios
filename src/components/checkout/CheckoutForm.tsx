@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { confirmOrder } from "@/lib/actions/orders";
 import { calculateShippingForAddress } from "@/lib/actions/shipping";
 import { formatCurrency } from "@/lib/utils/currency";
 import type { OrderFulfillment, OrderPayment, PickupPoint } from "@/types/database";
 import Link from "next/link";
+import { getFreeShippingStatus, type FreeShippingPromotion } from "@/lib/utils/shipping";
 
 const CASH_DISCOUNT_RATE = 0.1; // 10% de descuento pagando en efectivo 
 
@@ -28,11 +29,13 @@ export default function CheckoutForm({
   subtotal,
   pickupPoints,
   authenticated,
+  promotion: initialPromotion,
 }: {
   lines: CartLine[];
   subtotal: number;
   pickupPoints: PickupPoint[];
   authenticated: boolean;
+  promotion: FreeShippingPromotion;
 }) {
   const router = useRouter();
   const [customerName, setCustomerName] = useState("");
@@ -48,7 +51,9 @@ const [continueAsGuest, setContinueAsGuest] = useState(false);
 
   const [shippingCost, setShippingCost] = useState<number | null>(null);
   
-  const [freeShipping, setFreeShipping] = useState(false);
+  const [promotion, setPromotion] = useState(initialPromotion);
+  const promotionStatus = getFreeShippingStatus(promotion, subtotal, fulfillment);
+  const freeShipping = promotionStatus.eligible;
   const [shippingCalculated, setShippingCalculated] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
   const [isCalculatingShipping, startShippingCalculation] = useTransition();
@@ -69,6 +74,7 @@ const [continueAsGuest, setContinueAsGuest] = useState(false);
     setShippingError(null);
     startShippingCalculation(async () => {
       const result = await calculateShippingForAddress(address, neighborhood, subtotal);
+      setPromotion(result.promotion);
       if (result.error) {
         setShippingError(result.error);
         setShippingCalculated(false);
@@ -76,31 +82,29 @@ const [continueAsGuest, setContinueAsGuest] = useState(false);
       }
       setShippingCost(result.cost ?? 0);
     
-      setFreeShipping(!!result.freeShipping);
       setShippingCalculated(true);
     });
   }
 
-  const effectiveShippingCost = fulfillment === "envio" ? shippingCost ?? 0 : 0;
+  const effectiveShippingCost = fulfillment === "envio" && !freeShipping ? shippingCost ?? 0 : 0;
   const discount = paymentMethod === "efectivo" ? Math.round(subtotal * CASH_DISCOUNT_RATE) : 0;
   const total = subtotal - discount + effectiveShippingCost;
   
-  const readyToConfirm = fulfillment === "retiro" || shippingCalculated;
+  const readyToConfirm = fulfillment === "retiro" || freeShipping || shippingCalculated;
 
 
-  const waPreview = useMemo(() => {
-    const itemLines = lines.map((l) => `${l.quantity}× ${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ""}`);
-    const paymentLabel = PAYMENT_OPTIONS.find((p) => p.value === paymentMethod)?.label ?? paymentMethod;
-    return [
+  const itemLines = lines.map((l) => `${l.quantity}× ${l.name}${l.variantLabel ? ` (${l.variantLabel})` : ""}`);
+  const paymentLabel = PAYMENT_OPTIONS.find((p) => p.value === paymentMethod)?.label ?? paymentMethod;
+  const waPreview = [
       "🥑 Pedido Doña Ríos",
       ...itemLines,
        `Subtotal: ${formatCurrency(subtotal)}`,
       ...(discount > 0 ? [`Descuento efectivo (10%): -${formatCurrency(discount)}`] : []),
       `Total: ${formatCurrency(total)}`,
+      `Envío: ${fulfillment === "retiro" ? "Retiro sin costo" : freeShipping ? "Envío gratis" : shippingCalculated ? formatCurrency(effectiveShippingCost) : "A calcular"}`,
       `Entrega: ${fulfillment === "envio" ? `Envío a ${address || "domicilio"}` : `Retiro en ${pickupPoint}`}`,
       `Pago: ${paymentLabel}`,
     ].join("\n");
-  }, [lines, subtotal, discount, total, fulfillment, address, pickupPoint, paymentMethod]);
 
   function submitOrder(forceShippingQuote = false) {
     setError(null);
@@ -125,6 +129,7 @@ const [continueAsGuest, setContinueAsGuest] = useState(false);
     if (
   fulfillment === "envio" &&
   !forceShippingQuote &&
+  !freeShipping &&
   !shippingCalculated
 ) {
   setError("Calculá el costo de envío antes de confirmar.");
@@ -138,6 +143,7 @@ const [continueAsGuest, setContinueAsGuest] = useState(false);
   neighborhood: fulfillment === "envio" ? neighborhood : undefined,
   pickupPoint: fulfillment === "retiro" ? pickupPoint : undefined,
   forceShippingQuote,
+  expectedFreeShipping: freeShipping,
   customerName: authenticated ? undefined : customerName.trim(),
   customerPhone: authenticated ? undefined : customerPhone,
 });
@@ -187,6 +193,10 @@ if (res.error === "cart_changed") {
   setError(
     "El precio o el contenido del carrito cambió. Actualizá la página antes de continuar."
   );
+  return;
+}
+if (res.error === "shipping_changed") {
+  setError("La configuración de envío cambió. Actualizá la página para revisar el total antes de confirmar.");
   return;
 }
 
@@ -389,6 +399,11 @@ if (!authenticated && !continueAsGuest) {
                 </label>
               </div>
 
+              {promotionStatus.active && (
+                <p role="status" className="mt-4 rounded-xl bg-avocado/10 px-4 py-3 text-sm font-semibold text-avocado-dark">
+                  {freeShipping ? "¡Envío gratis por tu compra!" : `Agregá ${formatCurrency(promotionStatus.remaining ?? 0)} más para obtener envío gratis`}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={handleCalculateShipping}
@@ -421,11 +436,8 @@ if (!authenticated && !continueAsGuest) {
                 </div>
               )}
 
-              {shippingCalculated && (
+              {shippingCalculated && !freeShipping && (
                 <div className="mt-4 rounded-xl bg-cream-2 px-4 py-3 text-sm">
-                  {freeShipping ? (
-                    <p className="font-semibold text-avocado-dark">🎉 ¡Envío gratis por tu compra!</p>
-                  ) : (
                     <div>
                      
                       <div className="flex justify-between">
@@ -433,7 +445,6 @@ if (!authenticated && !continueAsGuest) {
                         <span className="font-display font-semibold">{formatCurrency(shippingCost ?? 0)}</span>
                       </div>
                     </div>
-                  )}
                 </div>
               )}
             </div>
@@ -515,6 +526,8 @@ if (!authenticated && !continueAsGuest) {
           <span>
             {fulfillment === "retiro"
               ? "Sin costo"
+              : freeShipping
+              ? "Envío gratis"
               : shippingCalculated
               ? formatCurrency(effectiveShippingCost)
               : "A calcular"}
@@ -540,7 +553,7 @@ if (!authenticated && !continueAsGuest) {
             {error}
           </p>
         )}
-        {fulfillment === "envio" && !shippingCalculated && !error && (
+        {fulfillment === "envio" && !freeShipping && !shippingCalculated && !error && (
           <p className="mb-3 text-center text-xs text-forest/70">Calculá el costo de envío para continuar</p>
         )}
 

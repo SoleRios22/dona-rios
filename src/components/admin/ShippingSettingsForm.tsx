@@ -18,6 +18,7 @@ export default function ShippingSettingsForm({ initial }: { initial: ShippingSet
   const [routeFactor, setRouteFactor] = useState(initial.route_factor.toString());
   const [minShippingCost, setMinShippingCost] = useState(initial.min_shipping_cost.toString());
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(initial.free_shipping_threshold?.toString() ?? "");
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState(initial.free_shipping_enabled === true);
 
   const [geocoding, startGeocoding] = useTransition();
   const [saving, startSaving] = useTransition();
@@ -55,6 +56,7 @@ export default function ShippingSettingsForm({ initial }: { initial: ShippingSet
         routeFactor: Number(routeFactor),
         minShippingCost: Number(minShippingCost),
         freeShippingThreshold: freeShippingThreshold ? Number(freeShippingThreshold) : null,
+        freeShippingEnabled,
       });
       setSaveMsg({ text: result.error ?? "✓ Configuración guardada.", ok: !result.error });
     });
@@ -139,20 +141,26 @@ export default function ShippingSettingsForm({ initial }: { initial: ShippingSet
           <Field label="Costo mínimo de envío ($)">
             <input type="number" step="50" value={minShippingCost} onChange={(e) => setMinShippingCost(e.target.value)} className={inputClass} />
           </Field>
-          <Field label="Envío gratis a partir de ($, opcional)" className="sm:col-span-2">
-            <input
-              type="number"
-              value={freeShippingThreshold}
-              onChange={(e) => setFreeShippingThreshold(e.target.value)}
-              placeholder="Dejalo vacío si no aplica"
-              className={inputClass}
-            />
-          </Field>
         </div>
         <p className="mt-3 text-xs text-forest/50">
           El factor de ruta corrige la distancia en línea recta para aproximarla al recorrido real en auto por
           las calles. 1.3 es un buen punto de partida.
         </p>
+      </Section>
+
+      <Section title="Promoción de envío gratis">
+        <label className="mb-4 flex items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" role="switch" checked={freeShippingEnabled} onChange={(e) => setFreeShippingEnabled(e.target.checked)} disabled={saving} className="h-5 w-5 accent-avocado" />
+          Activar envío gratis
+        </label>
+        <Field label="Compra mínima ($)">
+          <input type="number" min="0.01" max="99999999.99" step="0.01" required={freeShippingEnabled} value={freeShippingThreshold} onChange={(e) => setFreeShippingThreshold(e.target.value)} disabled={saving} placeholder="Ej.: 30000" className={inputClass} />
+        </Field>
+        <p className="mt-3 text-sm font-semibold text-avocado-dark">
+          {freeShippingEnabled ? "Promoción activa" : "Promoción desactivada"}
+          {freeShippingThreshold && Number.isFinite(Number(freeShippingThreshold)) && Number(freeShippingThreshold) > 0 ? ` · Compra mínima: ${formatCurrency(Number(freeShippingThreshold))}` : ""}
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-forest/70">Aplica solo al envío a domicilio y al subtotal de productos, antes de sumar el envío y de descontar el pago en efectivo. Podés activarla cualquier día. Al desactivarla se conserva el monto mínimo. Los cambios se aplican al guardar.</p>
       </Section>
 
       <Section title="Simulador">
@@ -169,6 +177,7 @@ export default function ShippingSettingsForm({ initial }: { initial: ShippingSet
             <span className="font-semibold">Se le cobraría al cliente</span>
             <span className="font-display font-semibold text-avocado-dark">{formatCurrency(simulation.shippingCost)}</span>
           </div>
+          <p className="mt-2 text-xs text-forest/60">Costo normal por distancia, antes de la promoción de envío gratis.</p>
         </div>
       </Section>
 

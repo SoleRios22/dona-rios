@@ -4,6 +4,8 @@ import UserMenu from "@/components/layout/UserMenu";
 import MobileMenu from "@/components/layout/MobileMenu";
 import { getCart } from "@/lib/actions/cart";
 import { getFavoriteProductIds } from "@/lib/actions/favorites";
+import { getSiteSettings } from "@/lib/actions/site-settings";
+import AnnouncementBanner from "@/components/layout/AnnouncementBanner";
 
 const links = [
   { href: "/categoria/todos", label: "Productos" },
@@ -15,11 +17,12 @@ const links = [
 ];
 
 export default async function Header() {
-  const [cart, favoriteIds] = await Promise.all([getCart(), getFavoriteProductIds()]);
+  const [cart, favoriteIds, { settings }] = await Promise.all([getCart(), getFavoriteProductIds(), getSiteSettings()]);
   const itemCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-cream/90 backdrop-blur-md">
+      {settings && <AnnouncementBanner enabled={settings.banner_enabled} text={settings.banner_text} />}
       <div className="mx-auto flex max-w-[1180px] items-center justify-between px-4 py-3 sm:px-6 sm:py-4 md:px-8">
         <Link href="/" className="flex items-center gap-2 sm:gap-3">
           <Logo size={36} />

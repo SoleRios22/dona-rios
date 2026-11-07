@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { geocodeAddress } from "@/lib/utils/geocoding";
-import { calculateShippingCost, haversineDistanceKm } from "@/lib/utils/shipping";
+import { calculateShippingCost, getFreeShippingStatus, haversineDistanceKm, type FreeShippingPromotion } from "@/lib/utils/shipping";
 import type { ShippingSettings } from "@/types/database";
 
 const DEFAULT_SETTINGS: Omit<ShippingSettings, "id" | "updated_at"> = {
@@ -19,12 +19,13 @@ const DEFAULT_SETTINGS: Omit<ShippingSettings, "id" | "updated_at"> = {
   route_factor: 1.3,
   min_shipping_cost: 1000,
   free_shipping_threshold: null,
+  free_shipping_enabled: false,
 };
 
 async function getShippingSettingsInternal(): Promise<ShippingSettings> {
   const supabaseAdmin = createAdminClient();
-  const { data } = await supabaseAdmin.from("shipping_settings").select("*").limit(1).maybeSingle();
-  if (data) return data as ShippingSettings;
+  const { data } = await supabaseAdmin.from("shipping_settings").select("*").order("id").limit(1).maybeSingle();
+  if (data) return { ...data, free_shipping_enabled: data.free_shipping_enabled === true } as ShippingSettings;
   return { id: "default", updated_at: new Date().toISOString(), ...DEFAULT_SETTINGS };
 }
 
@@ -58,11 +59,19 @@ export async function updateShippingSettings(input: {
   routeFactor: number;
   minShippingCost: number;
   freeShippingThreshold: number | null;
+  freeShippingEnabled: boolean;
 }) {
   const { supabase, ok } = await requireAdmin();
   if (!ok) return { error: "No tenés permisos de administrador." };
 
-  const { data: existing } = await supabase.from("shipping_settings").select("id").limit(1).maybeSingle();
+  if (typeof input.freeShippingEnabled !== "boolean" ||
+    (input.freeShippingThreshold !== null &&
+      (!Number.isFinite(input.freeShippingThreshold) || input.freeShippingThreshold <= 0 || input.freeShippingThreshold > 99999999.99)) ||
+    (input.freeShippingEnabled && input.freeShippingThreshold === null)) {
+    return { error: "Ingresá una compra mínima válida, mayor a cero, para activar la promoción." };
+  }
+
+  const { data: existing } = await supabase.from("shipping_settings").select("id").order("id").limit(1).maybeSingle();
 
   const payload = {
     origin_address: input.originAddress,
@@ -76,6 +85,7 @@ export async function updateShippingSettings(input: {
     route_factor: input.routeFactor,
     min_shipping_cost: input.minShippingCost,
     free_shipping_threshold: input.freeShippingThreshold,
+    free_shipping_enabled: input.freeShippingEnabled,
     updated_at: new Date().toISOString(),
   };
 
@@ -86,6 +96,7 @@ export async function updateShippingSettings(input: {
   if (error) return { error: "No se pudo guardar la configuración." };
 
   revalidatePath("/admin/envios");
+  revalidatePath("/checkout");
   return { error: null };
 }
 
@@ -115,20 +126,30 @@ export async function geocodeOriginAddress(address: string) {
   };
 }
 // Usada desde el checkout público
-export async function calculateShippingForAddress(address: string, neighborhood: string, subtotal: number) {
-  if (!address.trim()) return { error: "Ingresá una dirección." };
-
+export async function getPublicShippingPromotion(): Promise<FreeShippingPromotion> {
   const settings = await getShippingSettingsInternal();
+  return {
+    free_shipping_enabled: settings.free_shipping_enabled,
+    free_shipping_threshold: settings.free_shipping_threshold,
+  };
+}
 
-  if (settings.free_shipping_threshold != null && subtotal >= settings.free_shipping_threshold) {
-    return { error: null, cost: 0, distanceKm: null, freeShipping: true };
+export async function calculateShippingForAddress(address: string, neighborhood: string, subtotal: number, forceQuote = false) {
+  const settings = await getShippingSettingsInternal();
+  const promotion = { free_shipping_enabled: settings.free_shipping_enabled, free_shipping_threshold: settings.free_shipping_threshold };
+  if (typeof address !== "string" || !address.trim()) return { error: "Ingresá una dirección.", promotion };
+  if (!Number.isFinite(subtotal) || subtotal < 0) return { error: "El subtotal no es válido.", promotion };
+
+  if (getFreeShippingStatus(promotion, subtotal, "envio").eligible) {
+    return { error: null, cost: 0, distanceKm: null, freeShipping: true, promotion };
   }
+  if (forceQuote) return { error: "Envío a cotizar manualmente.", promotion };
 
   const fullAddress = neighborhood ? `${address}, ${neighborhood}` : address;
   const geocoded = await geocodeAddress(fullAddress);
 
   if (!geocoded) {
-    return { error: "No pudimos encontrar esa dirección. Revisá que tenga calle y número." };
+    return { error: "No pudimos encontrar esa dirección. Revisá que tenga calle y número.", promotion };
   }
 
   const straightLineDistanceKm = haversineDistanceKm(
@@ -153,5 +174,6 @@ export async function calculateShippingForAddress(address: string, neighborhood:
     cost: result.shippingCost,
     distanceKm: Number(result.estimatedRouteDistanceKm.toFixed(1)), // distancia de ida, para mostrarle al cliente
     freeShipping: false,
+    promotion,
   };
 }

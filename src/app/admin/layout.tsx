@@ -46,6 +46,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   { href: "/admin/productos/nuevo", label: "+ Nuevo producto" },
   { href: "/admin/envios", label: "Envíos" },
   { href: "/admin/puntos-retiro", label: "Puntos de retiro" },
+  { href: "/admin/configuracion", label: "Configuración" },
 ];
 
   return (

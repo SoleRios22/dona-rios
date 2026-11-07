@@ -1,3 +1,19 @@
+export interface FreeShippingPromotion {
+  free_shipping_enabled: boolean;
+  free_shipping_threshold: number | null;
+}
+
+// Product subtotal before shipping and payment discounts. SQL enforces the
+// same predicate at order creation; see 20261107_free_shipping_promotion.sql.
+export function getFreeShippingStatus(promotion: FreeShippingPromotion, subtotal: number, fulfillment: "envio" | "retiro") {
+  const threshold = promotion.free_shipping_threshold;
+  const active = fulfillment === "envio" && promotion.free_shipping_enabled === true &&
+    typeof threshold === "number" && Number.isFinite(threshold) && threshold > 0 &&
+    Number.isFinite(subtotal) && subtotal >= 0;
+  const remaining = active ? Math.max(0, Math.round((threshold - subtotal) * 100) / 100) : null;
+  return { active, eligible: active && threshold !== null && subtotal >= threshold, remaining };
+}
+
 export function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
   const dLat = toRad(lat2 - lat1);

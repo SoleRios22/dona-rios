@@ -3,6 +3,7 @@ import { getCart } from "@/lib/actions/cart";
 import { getPickupPoints } from "@/lib/actions/pickup-points";
 import CheckoutForm from "@/components/checkout/CheckoutForm";
 import Breadcrumb from "@/components/Breadcrumb";
+import { getPublicShippingPromotion } from "@/lib/actions/shipping";
 
 interface CartProductJoin {
   name: string;
@@ -19,7 +20,7 @@ export default async function CheckoutPage() {
  
   if (cart.items.length === 0) redirect("/carrito");
 
-  const pickupPoints = await getPickupPoints(true);
+  const [pickupPoints, promotion] = await Promise.all([getPickupPoints(true), getPublicShippingPromotion()]);
 
   const lines = cart.items
     .map((item) => {
@@ -47,6 +48,7 @@ export default async function CheckoutPage() {
   subtotal={subtotal}
   pickupPoints={pickupPoints}
   authenticated={cart.authenticated}
+  promotion={promotion}
 />
     </div>
   );
