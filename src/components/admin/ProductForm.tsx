@@ -8,10 +8,10 @@ import {
   type ProductFormInput,
 } from "@/lib/actions/products";
 import {
-  CATEGORY_LABELS,
   type CategoryTag,
   type Subcategory,
 } from "@/types/database";
+import type { Category } from "@/lib/actions/categories";
 import { slugify } from "@/lib/utils/slugify";
 import ImageUploader from "@/components/admin/ImageUploader";
 import BoxItemPicker, {
@@ -23,18 +23,10 @@ interface Props {
   productId?: string;
   initial?: Partial<ProductFormInput>;
   availableSubcategories: Subcategory[];
+  categories: Category[];
   availableProducts: { id: string; name: string; price: number }[];
   returnTo?: string;
 }
-
-const ALL_TAGS: CategoryTag[] = [
-  "keto",
-  "low-carb",
-  "sin-gluten",
-  "sin-azucar",
-  "seleccion",
-  "frutos-secos",
-];
 
 const COLORWAYS = [
   { value: "clay", label: "Terracota (dulce de leche, mermeladas)" },
@@ -48,9 +40,12 @@ export default function ProductForm({
   productId,
   initial,
   availableSubcategories,
+  categories,
   availableProducts,
   returnTo = "/admin/productos",
 }: Props) {
+  const CATEGORY_LABELS = Object.fromEntries(categories.map(c => [c.slug, { label: c.name, emoji: c.emoji, active: c.is_active }]));
+  const ALL_TAGS = categories.filter(c => c.is_active || initial?.tags?.includes(c.slug)).map(c => c.slug);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -169,6 +164,7 @@ export default function ProductForm({
       isActive,
       stock: Number(stock) || 0,
       tags,
+      categorySnapshot: Object.fromEntries(categories.map(c => [c.slug, c.is_active])),
       subcategoryIds,
       variants: variants.filter((variant) => variant.label.trim()),
       nutrition,
@@ -292,6 +288,7 @@ export default function ProductForm({
               key={tag}
               type="button"
               onClick={() => toggleTag(tag)}
+              disabled={!CATEGORY_LABELS[tag].active}
               aria-pressed={tags.includes(tag)}
               className={`rounded-full border-2 px-4 py-2 text-sm font-semibold transition ${
                 tags.includes(tag)
@@ -299,7 +296,7 @@ export default function ProductForm({
                   : "border-line bg-white"
               }`}
             >
-              {CATEGORY_LABELS[tag].emoji} {CATEGORY_LABELS[tag].label}
+              {CATEGORY_LABELS[tag].emoji} {CATEGORY_LABELS[tag].label} {!CATEGORY_LABELS[tag].active && "(inactiva)"}
             </button>
           ))}
         </div>
@@ -338,7 +335,7 @@ export default function ProductForm({
           </p>
         ) : (
           <div className="flex flex-col gap-4">
-            {tags.map((tag) => {
+            {tags.filter(tag => CATEGORY_LABELS[tag]?.active).map((tag) => {
               const options = availableSubcategories.filter(
                 (subcategory) => subcategory.parent_tag === tag
               );

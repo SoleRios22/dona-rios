@@ -1,10 +1,4 @@
-export type CategoryTag =
-  | "keto"
-  | "low-carb"
-  | "sin-gluten"
-  | "sin-azucar"
-  | "seleccion"
-  | "frutos-secos";
+export type CategoryTag = string;
 
 export const CATEGORY_LABELS: Record<CategoryTag, { label: string; emoji: string }> = {
   keto: { label: "Keto", emoji: "🥑" },

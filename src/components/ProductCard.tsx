@@ -4,9 +4,11 @@ import Stars from "@/components/Stars";
 import AddToCartButton from "@/components/AddToCartButton";
 import FavoriteButton from "@/components/FavoriteButton";
 import { formatCurrency } from "@/lib/utils/currency";
-import { CATEGORY_LABELS, type CategoryTag, type ProductWithRelations } from "@/types/database";
+import { type CategoryTag, type ProductWithRelations } from "@/types/database";
 
-export default function ProductCard({
+import { getCategories } from "@/lib/actions/categories";
+
+export default async function ProductCard({
   product,
   isFavorite = false,
   activeTag,
@@ -17,11 +19,14 @@ export default function ProductCard({
    * para que el cartel muestre esa categoría en vez de la primera que tenga el producto. */
   activeTag?: CategoryTag;
 }) {
+  const categories = await getCategories();
+  const labels = Object.fromEntries(categories.filter(c => c.is_active).map(c => [c.slug, c]));
+  const visibleTags = product.tags.filter(tag => labels[tag]);
   const primaryTag = product.is_box
     ? null
-    : activeTag && product.tags.includes(activeTag)
+    : activeTag && visibleTags.includes(activeTag)
       ? activeTag
-      : product.tags[0];
+      : visibleTags[0];
   
       const outOfStock = product.stock <= 0;
 
@@ -33,7 +38,7 @@ export default function ProductCard({
         </span>
       ) : primaryTag ? (
         <span className="absolute left-4 top-4 z-10 rounded-full bg-forest px-2.5 py-1 text-[11px] font-semibold text-cream">
-          {CATEGORY_LABELS[primaryTag].emoji} {CATEGORY_LABELS[primaryTag].label}
+          {labels[primaryTag].emoji} {labels[primaryTag].name}
         </span>
       ) : null}
 

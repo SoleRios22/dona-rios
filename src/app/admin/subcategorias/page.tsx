@@ -1,8 +1,9 @@
+import { getCategories } from "@/lib/actions/categories";
 import { getSubcategories } from "@/lib/actions/subcategories";
 import SubcategoryManager from "@/components/admin/SubcategoryManager";
 
 export default async function AdminSubcategoriesPage() {
-  const subcategories = await getSubcategories();
+  const [subcategories, categories] = await Promise.all([getSubcategories(), getCategories()]);
 
   return (
     <div>
@@ -12,7 +13,7 @@ export default async function AdminSubcategoriesPage() {
           Vivan dentro de cada categoría principal — por ejemplo &quot;Panificados&quot; dentro de Sin gluten.
         </p>
       </div>
-      <SubcategoryManager initial={subcategories} />
+      <SubcategoryManager initial={subcategories} categories={categories} />
     </div>
   );
 }

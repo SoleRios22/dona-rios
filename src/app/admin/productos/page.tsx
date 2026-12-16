@@ -1,8 +1,8 @@
+import { getCategories } from "@/lib/actions/categories";
 import Link from "next/link";
 import { getAllProductsForAdmin } from "@/lib/actions/products";
 import AdminProductList from "@/components/admin/AdminProductList";
 import {
-  CATEGORY_LABELS,
   type CategoryTag,
 } from "@/types/database";
 
@@ -14,11 +14,11 @@ export default async function AdminProductsPage({
     categoria?: string;
   }>;
 }) {
-  const products = await getAllProductsForAdmin();
+  const [products, categories] = await Promise.all([getAllProductsForAdmin(), getCategories()]);
   const { buscar = "", categoria = "" } = await searchParams;
 
   const initialCategory: CategoryTag | "" =
-    Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, categoria)
+    categories.some(c => c.slug === categoria)
       ? (categoria as CategoryTag)
       : "";
 
@@ -53,6 +53,7 @@ export default async function AdminProductsPage({
         </div>
       ) : (
         <AdminProductList
+          categories={categories}
           products={products}
           initialSearch={buscar}
           initialCategory={initialCategory}

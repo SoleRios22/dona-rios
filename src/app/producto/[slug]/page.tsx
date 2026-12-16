@@ -13,7 +13,7 @@ import ProductTabs from "@/components/product/ProductTabs";
 import ReviewForm from "@/components/product/ReviewForm";
 import JsonLd from "@/components/JsonLd";
 import { SITE_URL } from "@/lib/constants";
-import { CATEGORY_LABELS } from "@/types/database";
+import { getCategories } from "@/lib/actions/categories";
 import { formatCurrency } from "@/lib/utils/currency";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -22,7 +22,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!product) return {};
 
   const title = product.name;
-  const categoryLabel = CATEGORY_LABELS[product.tags[0]]?.label ?? "Selección Doña Ríos";
+  const categories = await getCategories();
+  const categoryLabel = categories.find(c => c.is_active && product.tags.includes(c.slug))?.name ?? "Doña Ríos";
   const description = product.short_description
     ? `${product.short_description} ${categoryLabel} · Envío o retiro en Río Cuarto, Córdoba.`
     : `${product.name} — ${categoryLabel}. Envío o retiro en Río Cuarto, Córdoba.`;
@@ -61,6 +62,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
+  const categories = await getCategories();
+  const CATEGORY_LABELS = Object.fromEntries(categories.filter(c => c.is_active).map(c => [c.slug, { label: c.name, emoji: c.emoji }]));
+  product.tags = product.tags.filter(tag => CATEGORY_LABELS[tag]);
   const related = await getRelatedProducts(slug, product.tags);
   const favoriteIds = await getFavoriteProductIds();
 
@@ -145,9 +149,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <section className="mx-auto grid max-w-[1180px] gap-14 px-6 py-9 md:grid-cols-2 md:px-8">
         <div>
           <div className="relative h-[440px] overflow-hidden rounded-3xl border border-line">
-            <span className="absolute left-5 top-5 z-10 rounded-full bg-avocado px-3.5 py-1.5 text-xs font-semibold text-cream">
+            {product.tags.includes("seleccion") && <span className="absolute left-5 top-5 z-10 rounded-full bg-avocado px-3.5 py-1.5 text-xs font-semibold text-cream">
               ⭐ Selección Doña Ríos
-            </span>
+            </span>}
             <ProductVisual
   colorway={product.colorway}
   isBox={product.is_box}

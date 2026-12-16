@@ -2,14 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { createSubcategory, deleteSubcategory } from "@/lib/actions/subcategories";
-import { CATEGORY_LABELS, type CategoryTag, type Subcategory } from "@/types/database";
+import { type CategoryTag, type Subcategory } from "@/types/database";
 
-const ALL_TAGS: CategoryTag[] = ["keto", "low-carb", "sin-gluten", "sin-azucar", "seleccion"];
+import type { Category } from "@/lib/actions/categories";
 
-export default function SubcategoryManager({ initial }: { initial: Subcategory[] }) {
+export default function SubcategoryManager({ initial, categories }: { initial: Subcategory[]; categories: Category[] }) {
+  const ALL_TAGS = categories.filter(c => c.is_active).map(c => c.slug);
+  const CATEGORY_LABELS = Object.fromEntries(categories.map(c => [c.slug, { label: c.name, emoji: c.emoji }]));
   const [items, setItems] = useState(initial);
   const [name, setName] = useState("");
-  const [parentTag, setParentTag] = useState<CategoryTag>("keto");
+  const [parentTag, setParentTag] = useState<CategoryTag>(ALL_TAGS[0] ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -62,7 +64,7 @@ export default function SubcategoryManager({ initial }: { initial: Subcategory[]
         </div>
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isPending || !parentTag}
           className="rounded-full bg-avocado px-6 py-2.5 text-sm font-semibold text-cream shadow-[0_4px_0_var(--color-avocado-dark)] disabled:opacity-60"
         >
           + Agregar

@@ -10,21 +10,10 @@ import SortSelect from "@/components/SortSelect";
 import SearchInput from "@/components/SearchInput";
 import JsonLd from "@/components/JsonLd";
 import { SITE_URL } from "@/lib/constants";
-import { CATEGORY_LABELS, type CategoryTag } from "@/types/database";
+import { type CategoryTag } from "@/types/database";
+import { getCategories } from "@/lib/actions/categories";
 
-// 1. Incluimos 'todos' dentro de los tags válidos
-type ValidTag = CategoryTag | "todos";
-
-const VALID_TAGS: ValidTag[] = [
-  "todos",
-  ...(Object.keys(CATEGORY_LABELS) as CategoryTag[]),
-];
-
-function isValidTag(tag: string): tag is ValidTag {
-  return VALID_TAGS.includes(tag as ValidTag);
-}
-
-const CATEGORY_INTROS: Record<CategoryTag | "todos", string> = {
+const CATEGORY_INTROS: Record<string, string> = {
   todos: "Explorá la lista completa de nuestros productos seleccionados.",
   keto: "Productos compatibles con alimentación cetogénica — elegidos uno por uno.",
   "low-carb": "Menor contenido de carbohidratos, sin resignar sabor.",
@@ -37,16 +26,11 @@ const CATEGORY_INTROS: Record<CategoryTag | "todos", string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ tag: string }> }): Promise<Metadata> {
   const { tag } = await params;
- if (!isValidTag(tag)) return {};
-
-  const isAll = tag === "todos";
-const label = isAll
-  ? "Todos los productos"
-  : CATEGORY_LABELS[tag].label;
-
-const description = `${CATEGORY_INTROS[tag]} Envío o retiro en Río Cuarto, Córdoba.`; 
+  const category = (await getCategories()).find(c => c.slug === tag);
+  if (tag !== "todos" && (!category || !category.is_active)) return { robots: { index: false, follow: true } };
+  const label = tag === "todos" ? "Todos los productos" : category!.name;
+  const description = `${tag === "todos" ? CATEGORY_INTROS.todos : category!.description || CATEGORY_INTROS[tag] || ""} Envío o retiro en Río Cuarto, Córdoba.`;
   const title = `${label} en Río Cuarto`;
- 
 
   return {
     title,
@@ -66,7 +50,9 @@ export default async function CategoryPage({
   const { tag } = await params;
   const { sort, sub, q } = await searchParams;
 
- if (!isValidTag(tag)) notFound();
+  const category = (await getCategories()).find(c => c.slug === tag);
+  if (tag !== "todos" && !category) notFound();
+  if (category && !category.is_active) return <div className="mx-auto max-w-[1180px] px-6 py-12"><h1 className="text-3xl">Esta categoría no está disponible</h1><Link href="/categoria/todos" className="mt-5 inline-block font-semibold text-avocado-dark underline">Ver catálogo general</Link></div>;
 
   const isAll = tag === "todos";
   const categoryTag = isAll ? undefined : (tag as CategoryTag);
@@ -83,8 +69,8 @@ export default async function CategoryPage({
   else if (sort === "precio-desc") products = [...products].sort((a, b) => b.price - a.price);
   else if (sort === "valorados") products = [...products].sort((a, b) => b.rating - a.rating);
 
-  const label = isAll ? "Todos los productos" : CATEGORY_LABELS[categoryTag!].label;
-  const emoji = isAll ? "🛒" : CATEGORY_LABELS[categoryTag!].emoji;
+  const label = isAll ? "Todos los productos" : category!.name;
+  const emoji = isAll ? "🛒" : category!.emoji;
 
   function buildHref(nextSub?: string) {
     const params = new URLSearchParams();
@@ -119,7 +105,7 @@ export default async function CategoryPage({
             <span className="h-0.5 w-4 rounded bg-honey" /> {emoji} Categoría
           </p>
           <h1 className="text-[38px]">{label}</h1>
-          <p className="mt-2 max-w-lg text-[15px] text-forest/60">{CATEGORY_INTROS[tag as CategoryTag | "todos"]}</p>
+          <p className="mt-2 max-w-lg text-[15px] text-forest/60">{isAll ? CATEGORY_INTROS.todos : category!.description || CATEGORY_INTROS[tag] || ""}</p>
         </div>
         <span className="text-sm text-forest/40">{products.length} productos</span>
       </div>

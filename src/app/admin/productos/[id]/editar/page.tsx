@@ -1,3 +1,4 @@
+import { getCategories } from "@/lib/actions/categories";
 import { notFound } from "next/navigation";
 import { getProductForEdit, getProductsForBoxPicker } from "@/lib/actions/products";
 import { getSubcategories } from "@/lib/actions/subcategories";
@@ -34,16 +35,18 @@ export default async function EditProductPage({
     } catch {
       // Conserva el regreso predeterminado si la URL no es válida.
     }
-  }  const [product, availableSubcategories, availableProducts] = await Promise.all([
+  }  const [product, availableSubcategories, availableProducts, categories] = await Promise.all([
     getProductForEdit(id),
     getSubcategories(),
     getProductsForBoxPicker(),
+    getCategories(),
   ]);
 
   if (!product) notFound();
 
   return (
     <ProductForm
+      categories={categories}
       mode="edit"
       productId={product.id}
       returnTo={returnTo}

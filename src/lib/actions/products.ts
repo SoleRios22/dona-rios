@@ -23,6 +23,7 @@ export interface ProductFormInput {
   isActive: boolean;
   stock: number;
   tags: CategoryTag[];
+  categorySnapshot?: Record<string, boolean>;
   subcategoryIds: string[];
   variants: { id?: string; label: string; priceDelta: number; isDefault: boolean }[];
   nutrition: { label: string; value: string }[];
@@ -155,6 +156,10 @@ export async function updateProduct(
     return { error };
   }
 
+  if (!input.categorySnapshot || typeof input.categorySnapshot !== "object" || Array.isArray(input.categorySnapshot) || Object.entries(input.categorySnapshot).some(([key, value]) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key) || typeof value !== "boolean")) {
+    return { error: "Las categorías cambiaron. Recargá el formulario antes de guardar." };
+  }
+
   const supabaseAdmin = createAdminClient();
 
   const { data: productId, error: saveError } =
@@ -201,7 +206,9 @@ function buildProductRpcInput(
     p_is_box: input.isBox,
     p_is_active: input.isActive,
     p_stock: input.stock,
-    p_tags: input.tags,
+    p_tags: productId && input.categorySnapshot
+      ? [...input.tags, `__category_snapshot__:${JSON.stringify(input.categorySnapshot)}`]
+      : input.tags,
     p_subcategory_ids: input.subcategoryIds,
 
     p_variants: input.variants.map((variant) => ({
@@ -233,6 +240,10 @@ function mapProductSaveError(
   } | null
 ) {
   const message = error?.message ?? "";
+
+  if (message.includes("category_state_changed")) {
+    return "Las categorías cambiaron. Recargá el formulario antes de guardar.";
+  }
 
   if (
     error?.code === "23505" ||

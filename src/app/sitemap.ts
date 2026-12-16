@@ -1,18 +1,12 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/constants";
 import { getProducts } from "@/lib/data/products";
-import {
-  CATEGORY_LABELS,
-  type CategoryTag,
-} from "@/types/database";
+import { getCategories } from "@/lib/actions/categories";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await getProducts();
 
-  const categoryTags: Array<CategoryTag | "todos"> = [
-    "todos",
-    ...(Object.keys(CATEGORY_LABELS) as CategoryTag[]),
-  ];
+  const categoryTags = ["todos", ...(await getCategories()).filter(c => c.is_active).map(c => c.slug)];
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

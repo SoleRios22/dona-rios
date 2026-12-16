@@ -1,12 +1,13 @@
 "use client";
 
+import type { Category } from "@/lib/actions/categories";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ProductVisual from "@/components/ProductVisual";
 import ActiveToggle from "@/components/admin/ActiveToggle";
 import DeleteProductButton from "@/components/admin/DeleteProductButton";
 import {
-  CATEGORY_LABELS,
   type CategoryTag,
 } from "@/types/database";
 
@@ -24,6 +25,7 @@ interface AdminProduct {
 
 interface Props {
   products: AdminProduct[];
+  categories: Category[];
   initialSearch: string;
   initialCategory: CategoryTag | "";
 }
@@ -38,9 +40,11 @@ function normalize(value: string) {
 
 export default function AdminProductList({
   products,
+  categories,
   initialSearch,
   initialCategory,
 }: Props) {
+  const CATEGORY_LABELS = Object.fromEntries(categories.map(c => [c.slug, { label: c.name, emoji: c.emoji }]));
   const [search, setSearch] = useState(initialSearch);
   const [category, setCategory] = useState<CategoryTag | "">(
     initialCategory

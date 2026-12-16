@@ -40,6 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  const navLinks = [
   { href: "/admin", label: "Panel" },
   { href: "/admin/productos", label: "Productos" },
+  { href: "/admin/categorias", label: "Categorías" },
   { href: "/admin/pedidos", label: "Pedidos" },
   { href: "/admin/subcategorias", label: "Subcategorías" },
   { href: "/admin/mensajes", label: "Mensajes" },

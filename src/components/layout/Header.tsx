@@ -6,18 +6,14 @@ import { getCart } from "@/lib/actions/cart";
 import { getFavoriteProductIds } from "@/lib/actions/favorites";
 import { getSiteSettings } from "@/lib/actions/site-settings";
 import AnnouncementBanner from "@/components/layout/AnnouncementBanner";
-
-const links = [
-  { href: "/categoria/todos", label: "Productos" },
-  { href: "/categoria/keto", label: "Keto" },
-  { href: "/categoria/low-carb", label: "Low carb" },
-  { href: "/categoria/sin-gluten", label: "Sin gluten" },
-  { href: "/categoria/frutos-secos", label: "Frutos secos" },
-  { href: "/categoria/seleccion", label: "Selección DR" },
-];
+import { getCategoryState } from "@/lib/actions/categories";
 
 export default async function Header() {
-  const [cart, favoriteIds, { settings }] = await Promise.all([getCart(), getFavoriteProductIds(), getSiteSettings()]);
+  const [cart, favoriteIds, { settings }, categoryState] = await Promise.all([getCart(), getFavoriteProductIds(), getSiteSettings(), getCategoryState()]);
+  const categories = categoryState.missing
+    ? ["keto", "low-carb", "sin-gluten", "frutos-secos", "seleccion"].flatMap(slug => categoryState.categories.filter(c => c.slug === slug))
+    : categoryState.categories.filter(c => c.is_active);
+  const links = [{ href: "/categoria/todos", label: "Productos" }, ...categories.map((c) => ({ href: `/categoria/${c.slug}`, label: c.name }))];
   const itemCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -66,7 +62,7 @@ export default async function Header() {
             )}
           </Link>
           <UserMenu />
-          <MobileMenu />
+          <MobileMenu categories={categories.map(({ slug, name }) => ({ slug, name }))} />
         </div>
       </div>
     </header>

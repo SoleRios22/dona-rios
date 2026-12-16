@@ -2,23 +2,16 @@ import Link from "next/link";
 import { getProducts } from "@/lib/data/products";
 import { getFavoriteProductIds } from "@/lib/actions/favorites";
 import ProductCard from "@/components/ProductCard";
-import { CATEGORY_LABELS, type CategoryTag } from "@/types/database";
+import { getCategories } from "@/lib/actions/categories";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
-const CATEGORY_STRIP: CategoryTag[] = [
-  "keto",
-  "low-carb",
-  "sin-gluten",
-  "sin-azucar",
-  "seleccion",
-  "frutos-secos",
-];
-
 export default async function HomePage() {
-  const [allProducts, favoriteIds] = await Promise.all([getProducts(), getFavoriteProductIds()]);
+  const [allProducts, favoriteIds, categories] = await Promise.all([getProducts(), getFavoriteProductIds(), getCategories()]);
+  const activeCategories = categories.filter(c => c.is_active);
+  const selectionActive = activeCategories.some(c => c.slug === "seleccion");
  const featured = allProducts.filter((p) => !p.is_box && p.tags.includes("seleccion")).slice(0, 4);
   const boxes = allProducts.filter((p) => p.is_box).slice(0, 4);
 
@@ -41,10 +34,10 @@ export default async function HomePage() {
             </p>
             <div className="mb-8 flex flex-wrap gap-3.5">
               <Link
-                href="/categoria/seleccion"
+                href={selectionActive ? "/categoria/seleccion" : "/categoria/todos"}
                 className="rounded-full bg-avocado px-6 py-3.5 font-semibold text-cream shadow-[0_6px_0_var(--color-avocado-dark)] transition hover:-translate-y-0.5"
               >
-                Ver selección
+                {selectionActive ? "Ver selección" : "Ver productos"}
               </Link>
              <Link
   href="/guias"
@@ -106,19 +99,19 @@ export default async function HomePage() {
       {/* CATEGORY STRIP */}
       <section className="mx-auto max-w-[1180px] px-6 pt-10 md:px-8">
         <div className="flex flex-wrap justify-between gap-4">
-          {CATEGORY_STRIP.map((tag) => (
-            <Link key={tag} href={`/categoria/${tag}`} className="flex w-[130px] flex-col items-center gap-3 text-center">
+          {activeCategories.map((category) => (
+            <Link key={category.slug} href={`/categoria/${category.slug}`} className="flex w-[130px] flex-col items-center gap-3 text-center">
               <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full border border-line bg-white text-2xl transition hover:-translate-y-1 hover:border-avocado">
-                {CATEGORY_LABELS[tag].emoji}
+                {category.emoji}
               </div>
-              <span className="text-sm font-semibold">{CATEGORY_LABELS[tag].label}</span>
+              <span className="text-sm font-semibold">{category.name}</span>
             </Link>
           ))}
         </div>
       </section>
 
       {/* FEATURED PRODUCTS */}
-      <section className="mx-auto max-w-[1180px] px-6 py-16 md:px-8">
+      {selectionActive && <section className="mx-auto max-w-[1180px] px-6 py-16 md:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-avocado-dark">
@@ -142,6 +135,7 @@ export default async function HomePage() {
         )}
       </section>
 
+      }
       {/* BOXES */}
       <section className="mx-auto max-w-[1180px] px-6 py-6 md:px-8">
         <div className="mb-8">

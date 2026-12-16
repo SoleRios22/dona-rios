@@ -4,19 +4,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 
-const links = [
-  { href: "/categoria/todos", label: "Todos los productos" },
-  { href: "/categoria/keto", label: "Keto" },
-  { href: "/categoria/low-carb", label: "Low carb" },
-  { href: "/categoria/sin-gluten", label: "Sin gluten" },
-  { href: "/categoria/frutos-secos", label: "Frutos secos" },
-  { href: "/categoria/seleccion", label: "Selección Doña Ríos" },
-  { href: "/guias", label: "Guías para elegir" },
-  { href: "/sobre-nosotros", label: "Sobre Doña Ríos" },
-  { href: "/contacto", label: "Contacto" },
-];
-
-export default function MobileMenu() {
+export default function MobileMenu({ categories }: { categories: { slug: string; name: string }[] }) {
+  const links = [{ href: "/categoria/todos", label: "Todos los productos" }, ...categories.map((c) => ({ href: `/categoria/${c.slug}`, label: c.name })), { href: "/guias", label: "Guías para elegir" }, { href: "/sobre-nosotros", label: "Sobre Doña Ríos" }, { href: "/contacto", label: "Contacto" }];
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
