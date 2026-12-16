@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getProducts } from "@/lib/data/products";
 import { getFavoriteProductIds } from "@/lib/actions/favorites";
 import ProductCard from "@/components/ProductCard";
+import HomeSearch from "@/components/HomeSearch";
 import { getCategories } from "@/lib/actions/categories";
 import type { Metadata } from "next";
 
@@ -17,9 +18,15 @@ export default async function HomePage() {
 
   return (
     <div>
+      <section className="mx-auto max-w-[1180px] px-6 pt-6 md:px-8">
+        <HomeSearch products={allProducts.map(({ id, name, slug, subcategories }) => ({
+          id, name, slug, subcategories: subcategories.map(({ name }) => name),
+        }))} />
+      </section>
+
       {/* HERO */}
        
-      <section className="px-6 pt-14 pb-6 md:px-8 md:pt-20">
+      <section className="px-6 pt-4 pb-6 md:px-8 md:pt-6">
         <div className="mx-auto grid max-w-[1180px] items-center gap-10 md:grid-cols-2 md:gap-12">
           <div>
             <p className="eyebrow mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-avocado-dark">
