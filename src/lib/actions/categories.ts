@@ -51,12 +51,14 @@ export async function setCategoryActive(slug: string, active: boolean) {
   return { error: null };
 }
 
-export async function renameCategory(slug: string, name: string) {
+export async function updateCategory(slug: string, name: string, emoji: string | null) {
   const supabase = await adminClient();
   if (!supabase) return { error: "No tenés permisos de administrador." };
   if (typeof name !== "string" || !name.trim()) return { error: "El nombre no puede estar vacío." };
-  const { data, error } = await supabase.from("categories").update({ name: name.trim() }).eq("slug", slug).select("slug").maybeSingle();
-  if (error || !data) return { error: "No se pudo actualizar el nombre de la categoría." };
+  if (emoji !== null && (typeof emoji !== "string" || !CATEGORY_ICONS.some((icon) => icon.value === emoji))) return { error: "Seleccioná un ícono de la lista." };
+  const values = emoji === null ? { name: name.trim() } : { name: name.trim(), emoji };
+  const { data, error } = await supabase.from("categories").update(values).eq("slug", slug).select("slug").maybeSingle();
+  if (error || !data) return { error: "No se pudo actualizar la categoría." };
   revalidatePath("/", "layout");
   return { error: null };
 }

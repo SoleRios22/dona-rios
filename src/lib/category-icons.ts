@@ -8,4 +8,10 @@ export const CATEGORY_ICONS = [
   { value: "🍯", label: "Miel" },
   { value: "⭐", label: "Estrella" },
   { value: "💚", label: "Corazón verde" },
+  { value: "🎄", label: "Navidad" },
+  { value: "🎁", label: "Regalos" },
+  { value: "✨", label: "Especiales" },
+  { value: "🍪", label: "Galletitas" },
+  { value: "🍞", label: "Panificados" },
+  { value: "🫒", label: "Aceites" },
 ] as const;
