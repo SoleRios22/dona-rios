@@ -48,3 +48,13 @@ export async function setCategoryActive(slug: string, active: boolean) {
   revalidatePath("/", "layout");
   return { error: null };
 }
+
+export async function renameCategory(slug: string, name: string) {
+  const supabase = await adminClient();
+  if (!supabase) return { error: "No tenés permisos de administrador." };
+  if (typeof name !== "string" || !name.trim()) return { error: "El nombre no puede estar vacío." };
+  const { data, error } = await supabase.from("categories").update({ name: name.trim() }).eq("slug", slug).select("slug").maybeSingle();
+  if (error || !data) return { error: "No se pudo actualizar el nombre de la categoría." };
+  revalidatePath("/", "layout");
+  return { error: null };
+}
