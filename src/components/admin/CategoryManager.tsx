@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createCategory, renameCategory, setCategoryActive, type Category } from "@/lib/actions/categories";
+import { CATEGORY_ICONS } from "@/lib/category-icons";
 
 export default function CategoryManager({ categories }: { categories: Category[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [emoji, setEmoji] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
@@ -15,10 +17,17 @@ export default function CategoryManager({ categories }: { categories: Category[]
   return <div>
     <form className="mb-8 flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-6" onSubmit={(event) => {
       event.preventDefault(); setError(null);
-      startTransition(async () => { const result = await createCategory(name, slug); if (result.error) setError(result.error); else { setName(""); setSlug(""); router.refresh(); } });
+      startTransition(async () => { const result = await createCategory(name, slug, emoji); if (result.error) setError(result.error); else { setName(""); setSlug(""); setEmoji(""); router.refresh(); } });
     }}>
       <label className="flex-1 text-sm font-semibold">Nombre<input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 block w-full rounded-xl border border-line px-4 py-3" /></label>
       <label className="flex-1 text-sm font-semibold">Slug<input required value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="ejemplo-categoria" className="mt-1 block w-full rounded-xl border border-line px-4 py-3" /></label>
+      <div className="w-full sm:w-auto">
+        <label htmlFor="category-icon" className="block text-sm font-semibold">Ícono</label>
+        <select id="category-icon" value={emoji} onChange={(event) => setEmoji(event.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm sm:w-auto">
+          {CATEGORY_ICONS.map((icon) => <option key={icon.label} value={icon.value}>{icon.value ? `${icon.value} ${icon.label}` : icon.label}</option>)}
+        </select>
+        <p className="mt-2 text-sm text-forest/70">Vista previa: {emoji || "Sin ícono"} {name.trim() || "Nombre de la categoría"}</p>
+      </div>
       <button disabled={pending} className="rounded-full bg-avocado px-6 py-3 font-semibold text-cream disabled:opacity-50">Crear categoría</button>
     </form>
     {error && <p role="alert" className="mb-4 text-clay">{error}</p>}
